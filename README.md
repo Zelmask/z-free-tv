@@ -31,11 +31,17 @@ Available in English and French. The app follows the system language by default 
 
 Open the project in Android Studio and sync Gradle. From PowerShell in the project directory:
 
+Gradle uses the JDK already provided by the environment through `JAVA_HOME` or `PATH`; it does not download a JDK.
+
 ```powershell
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat lintDebug
 .\gradlew.bat assembleDebug
 ```
+
+## License
+
+ZFreeTv is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE) for the full license text.
 
 ## Privacy
 

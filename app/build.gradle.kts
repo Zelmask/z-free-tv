@@ -10,7 +10,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.freetvremote"
+        applicationId = "io.github.zelmask.zfreetv"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
