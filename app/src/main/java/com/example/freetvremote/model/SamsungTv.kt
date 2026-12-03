@@ -1,5 +1,8 @@
 package com.example.freetvremote.model
 
+import androidx.annotation.StringRes
+import com.example.freetvremote.R
+
 data class SamsungTv(
     val id: String,
     val name: String,
@@ -53,16 +56,16 @@ sealed interface ConnectionState {
     data class Error(val message: String, val tv: SamsungTv? = null) : ConnectionState
 }
 
-enum class ControlMode(val label: String) {
-    DPAD("D-Pad"),
-    TOUCHPAD("Touchpad"),
-    NUMPAD("Keypad")
+enum class ControlMode(@StringRes val labelRes: Int) {
+    DPAD(R.string.mode_dpad),
+    TOUCHPAD(R.string.mode_touchpad),
+    NUMPAD(R.string.mode_keypad)
 }
 
-enum class ThemePreference(val label: String) {
-    DARK("Dark"),
-    LIGHT("Light"),
-    SYSTEM("System")
+enum class ThemePreference(@StringRes val labelRes: Int) {
+    DARK(R.string.theme_dark),
+    LIGHT(R.string.theme_light),
+    SYSTEM(R.string.theme_system)
 }
 
 enum class SamsungKey(val code: String) {

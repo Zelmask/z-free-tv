@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.example.freetvremote.model.ConnectionState
 import com.example.freetvremote.model.DiscoveredTv
 import com.example.freetvremote.model.SamsungTv
@@ -128,7 +129,7 @@ fun DevicesScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Samsung TVs") }
+                title = { Text(stringResource(com.example.freetvremote.R.string.samsung_tvs)) }
             )
         }
     ) { innerPadding ->
@@ -171,7 +172,7 @@ fun DevicesScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Scanning…")
+                            Text(stringResource(com.example.freetvremote.R.string.scanning))
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
@@ -179,7 +180,7 @@ fun DevicesScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Scan Wi-Fi")
+                            Text(stringResource(com.example.freetvremote.R.string.scan_wifi))
                         }
                     }
 
@@ -194,7 +195,7 @@ fun DevicesScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add by IP")
+                        Text(stringResource(com.example.freetvremote.R.string.add_by_ip))
                     }
                 }
             }
@@ -203,7 +204,7 @@ fun DevicesScreen(
             if (discoveredTvs.isNotEmpty() || hasScannedOnce) {
                 item {
                     Text(
-                        text = "Discovered on Network",
+                        text = stringResource(com.example.freetvremote.R.string.discovered_on_network),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
@@ -219,7 +220,7 @@ fun DevicesScreen(
                             )
                         ) {
                             Text(
-                                text = "No TVs responded to scan. Make sure your TV is turned ON and connected to the same Wi-Fi, or add it manually by IP.",
+                                text = stringResource(com.example.freetvremote.R.string.no_discovered_tvs),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(14.dp)
@@ -243,7 +244,7 @@ fun DevicesScreen(
             // Saved TVs section
             item {
                 Text(
-                    text = "Saved TVs",
+                    text = stringResource(com.example.freetvremote.R.string.saved_tvs),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -273,12 +274,12 @@ fun DevicesScreen(
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = "No saved Samsung TVs yet",
+                                text = stringResource(com.example.freetvremote.R.string.no_saved_tvs),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Tap Scan Wi-Fi above to automatically find your Samsung TV, or add its local IP address.",
+                                text = stringResource(com.example.freetvremote.R.string.no_saved_tvs_description),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -343,7 +344,7 @@ private fun DiscoveredTvCard(
                     text = buildString {
                         append(tv.ip)
                         if (tv.modelName.isNotBlank()) append(" • ${tv.modelName}")
-                        if (isSaved) append(" • Saved")
+                        if (isSaved) append(" • ${stringResource(com.example.freetvremote.R.string.saved)}")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -363,7 +364,7 @@ private fun DiscoveredTvCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Active",
+                        text = stringResource(com.example.freetvremote.R.string.active),
                         style = MaterialTheme.typography.labelMedium,
                         color = StatusConnectedGreen
                     )
@@ -373,7 +374,7 @@ private fun DiscoveredTvCard(
                     onClick = onConnect,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    Text("Connect")
+                    Text(stringResource(com.example.freetvremote.R.string.connect))
                 }
             }
         }
@@ -444,13 +445,13 @@ private fun SavedTvCard(
                 IconButton(onClick = onEdit) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Edit TV"
+                        contentDescription = stringResource(com.example.freetvremote.R.string.edit_tv)
                     )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Remove TV",
+                        contentDescription = stringResource(com.example.freetvremote.R.string.remove_tv),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -459,7 +460,7 @@ private fun SavedTvCard(
             // Metadata line
             Text(
                 text = buildString {
-                    append(if (!tv.token.isNullOrBlank()) "Paired" else "Pairing required on connect")
+                    append(if (!tv.token.isNullOrBlank()) stringResource(com.example.freetvremote.R.string.paired) else stringResource(com.example.freetvremote.R.string.pairing_required))
                     append(" • ")
                     append(if (tv.useSsl) "WSS :8002" else "WS :8001")
                     if (hasMac) append(" • MAC ${tv.macAddress}")
@@ -484,7 +485,7 @@ private fun SavedTvCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Disconnect")
+                        Text(stringResource(com.example.freetvremote.R.string.disconnect))
                     }
                 } else {
                     Button(
@@ -499,7 +500,7 @@ private fun SavedTvCard(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Connecting…")
+                            Text(stringResource(com.example.freetvremote.R.string.connecting))
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Link,
@@ -507,7 +508,7 @@ private fun SavedTvCard(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isPairing) "Accept on TV…" else "Connect")
+                            Text(if (isPairing) stringResource(com.example.freetvremote.R.string.accept_on_tv) else stringResource(com.example.freetvremote.R.string.connect))
                         }
                     }
                 }
@@ -524,7 +525,7 @@ private fun SavedTvCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isWaking) "Waking…" else "Wake (WoL)")
+                        Text(if (isWaking) stringResource(com.example.freetvremote.R.string.waking) else stringResource(com.example.freetvremote.R.string.wake_wol))
                     }
                 }
             }
@@ -545,13 +546,13 @@ private fun AddManualTvDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Samsung TV by IP") },
+        title = { Text(stringResource(com.example.freetvremote.R.string.add_samsung_tv_by_ip)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = ip,
                     onValueChange = { ip = it },
-                    label = { Text("TV IP Address *") },
+                    label = { Text(stringResource(com.example.freetvremote.R.string.tv_ip_address)) },
                     placeholder = { Text("192.168.1.50") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -560,15 +561,15 @@ private fun AddManualTvDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Friendly Name (optional)") },
-                    placeholder = { Text("Living Room TV") },
+                    label = { Text(stringResource(com.example.freetvremote.R.string.friendly_name)) },
+                    placeholder = { Text(stringResource(com.example.freetvremote.R.string.living_room_tv)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = mac,
                     onValueChange = { mac = it },
-                    label = { Text("MAC Address for Wake-on-LAN (optional)") },
+                    label = { Text(stringResource(com.example.freetvremote.R.string.mac_address_wol)) },
                     placeholder = { Text("AA:BB:CC:DD:EE:FF") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -580,11 +581,11 @@ private fun AddManualTvDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Encrypted WebSocket (WSS :8002)",
+                            text = stringResource(com.example.freetvremote.R.string.encrypted_websocket),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "Recommended for 2018+ Samsung TVs",
+                            text = stringResource(com.example.freetvremote.R.string.recommended_samsung_tvs),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -601,12 +602,12 @@ private fun AddManualTvDialog(
                 enabled = ip.isNotBlank() && !isSubmitting,
                 onClick = { onAdd(ip, name, mac, useSsl) }
             ) {
-                Text(if (isSubmitting) "Probing…" else "Connect")
+                Text(if (isSubmitting) stringResource(com.example.freetvremote.R.string.probing) else stringResource(com.example.freetvremote.R.string.connect))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(com.example.freetvremote.R.string.cancel))
             }
         }
     )
@@ -623,20 +624,20 @@ private fun EditTvDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit TV Details") },
+        title = { Text(stringResource(com.example.freetvremote.R.string.edit_tv_details)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("TV Name") },
+                    label = { Text(stringResource(com.example.freetvremote.R.string.tv_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = mac,
                     onValueChange = { mac = it },
-                    label = { Text("MAC Address (Wake-on-LAN)") },
+                    label = { Text(stringResource(com.example.freetvremote.R.string.mac_address_wol_label)) },
                     placeholder = { Text("AA:BB:CC:DD:EE:FF") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -648,12 +649,12 @@ private fun EditTvDialog(
                 enabled = name.isNotBlank(),
                 onClick = { onSave(name, mac) }
             ) {
-                Text("Save")
+                Text(stringResource(com.example.freetvremote.R.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(com.example.freetvremote.R.string.cancel))
             }
         }
     )

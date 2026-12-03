@@ -4,7 +4,7 @@ ZFreeTv is a free Android remote control for compatible Samsung Smart TVs. It co
 
 ![ZFreeTv app icon](app/src/main/res/mipmap-xxxhdpi/ic_launcher.png)
 
-> The app interface is currently in English.
+> The app is available in English and French. By default, it follows the system language and uses English when that language is not available. Choose **Settings → App language** to select **System default**, **English**, or **Français**.
 
 ## Features
 
@@ -15,6 +15,7 @@ ZFreeTv is a free Android remote control for compatible Samsung Smart TVs. It co
 - Browse installed TV apps, search the list, and launch apps. Availability depends on the TV model and its firmware.
 - Use optional Wake-on-LAN when a valid MAC address is configured and the TV/network support it.
 - Adapt the remote layout to portrait and landscape screens.
+- Choose English, French, or the system language for the app interface.
 - Choose System, Light, or Dark appearance, configure haptic feedback, and enable automatic reconnection when opening the app.
 
 ## Requirements
@@ -80,4 +81,8 @@ Captured from the running app on an Android phone. TV name, model, and network a
 
 ### Settings
 
-![Appearance and behavior settings](docs/screenshots/settings.png)
+![Settings screen showing the app language selector, appearance, and behavior options](docs/screenshots/settings.png)
+
+![App language choices: System default, English, and Français](docs/screenshots/settings-language.png)
+
+![Settings screen in French](docs/screenshots/settings-fr.png)

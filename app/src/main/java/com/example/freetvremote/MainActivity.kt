@@ -8,12 +8,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,12 +45,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.freetvremote.model.AppLanguage
 import com.example.freetvremote.model.ThemePreference
 import com.example.freetvremote.ui.RemoteViewModel
 import com.example.freetvremote.ui.screens.AppsScreen
@@ -58,7 +62,7 @@ import com.example.freetvremote.ui.screens.RemoteScreen
 import com.example.freetvremote.ui.screens.SettingsScreen
 import com.example.freetvremote.ui.theme.FreetvremoteTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -91,25 +95,37 @@ class MainActivity : ComponentActivity() {
             }
 
             FreetvremoteTheme(themePreference = themePreference) {
-                FreetvremoteApp(viewModel = remoteViewModel)
+                FreetvremoteApp(
+                    viewModel = remoteViewModel,
+                    appLanguage = AppLanguage.fromLanguageTags(
+                        AppCompatDelegate.getApplicationLocales().toLanguageTags()
+                    ),
+                    onAppLanguageChange = { language ->
+                        AppCompatDelegate.setApplicationLocales(
+                            LocaleListCompat.forLanguageTags(language.languageTag)
+                        )
+                    }
+                )
             }
         }
     }
 }
 
 enum class AppDestinations(
-    val label: String,
+    val labelRes: Int,
     val icon: ImageVector
 ) {
-    REMOTE("Remote", Icons.Rounded.SettingsRemote),
-    APPS("Apps", Icons.Rounded.Apps),
-    DEVICES("Devices", Icons.Rounded.Tv),
-    SETTINGS("Settings", Icons.Rounded.Settings)
+    REMOTE(com.example.freetvremote.R.string.nav_remote, Icons.Rounded.SettingsRemote),
+    APPS(com.example.freetvremote.R.string.nav_apps, Icons.Rounded.Apps),
+    DEVICES(com.example.freetvremote.R.string.nav_devices, Icons.Rounded.Tv),
+    SETTINGS(com.example.freetvremote.R.string.nav_settings, Icons.Rounded.Settings)
 }
 
 @Composable
 fun FreetvremoteApp(
-    viewModel: RemoteViewModel
+    viewModel: RemoteViewModel,
+    appLanguage: AppLanguage,
+    onAppLanguageChange: (AppLanguage) -> Unit
 ) {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.REMOTE) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -213,10 +229,10 @@ fun FreetvremoteApp(
                     icon = {
                         Icon(
                             imageVector = destination.icon,
-                            contentDescription = destination.label
+                            contentDescription = stringResource(destination.labelRes)
                         )
                     },
-                    label = { Text(destination.label) },
+                    label = { Text(stringResource(destination.labelRes)) },
                     selected = destination == currentDestination,
                     onClick = {
                         if (hapticsEnabled) {
@@ -281,11 +297,13 @@ fun FreetvremoteApp(
                 )
 
                 AppDestinations.SETTINGS -> SettingsScreen(
+                    appLanguage = appLanguage,
                     themePreference = themePreference,
                     hapticsEnabled = hapticsEnabled,
                     deviceHapticsEnabled = deviceHapticsEnabled,
                     autoReconnect = autoReconnect,
                     defaultControlMode = controlMode,
+                    onAppLanguageChange = onAppLanguageChange,
                     onThemeChange = viewModel::setThemePreference,
                     onHapticsChange = viewModel::setHapticsEnabled,
                     onOpenSystemHapticsSettings = {

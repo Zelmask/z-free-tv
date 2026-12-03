@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.freetvremote.data.TvRepository
+import com.example.freetvremote.R
 import com.example.freetvremote.model.ConnectionState
 import com.example.freetvremote.model.ControlMode
 import com.example.freetvremote.model.DiscoveredTv
@@ -190,7 +191,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun scanForTvs() {
         if (!checkLocalNetworkPermission()) {
             _hasLocalNetworkPermission.value = false
-            emitMessage("Grant Local Network permission to scan for Samsung TVs.")
+            emitMessage(getApplication<Application>().getString(R.string.grant_network_permission_scan))
             return
         }
         _hasLocalNetworkPermission.value = true
@@ -202,12 +203,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                 _discoveredTvs.value = results
                 _hasScannedOnce.value = true
                 if (results.isEmpty()) {
-                    emitMessage("No Samsung TVs found. Ensure TV is ON and on the same Wi-Fi.")
+                    emitMessage(getApplication<Application>().getString(R.string.no_samsung_tvs_found))
                 } else {
-                    emitMessage("Found ${results.size} Samsung TV${if (results.size == 1) "" else "s"}.")
+                    emitMessage(getApplication<Application>().getString(R.string.samsung_tvs_found, results.size, if (results.size == 1) "" else "s"))
                 }
             } catch (e: Exception) {
-                emitMessage("Scan failed: ${e.message ?: "Unknown error"}")
+                emitMessage(getApplication<Application>().getString(R.string.scan_failed, e.message ?: getApplication<Application>().getString(R.string.unknown_error)))
             } finally {
                 _isScanning.value = false
             }
@@ -240,12 +241,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         val ip = ipInput.trim()
         if (!isValidIpv4Address(ip)) {
-            emitMessage("Enter a valid IPv4 address, for example 192.168.1.50.")
+            emitMessage(getApplication<Application>().getString(R.string.invalid_ipv4))
             return
         }
         val cleanMac = macInput.trim()
         if (cleanMac.isNotBlank() && !WakeOnLan.isValidMac(cleanMac)) {
-            emitMessage("Invalid MAC address format (use AA:BB:CC:DD:EE:FF).")
+            emitMessage(getApplication<Application>().getString(R.string.invalid_mac))
             return
         }
 
@@ -254,7 +255,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 if (!checkLocalNetworkPermission()) {
                     _hasLocalNetworkPermission.value = false
-                    emitMessage("Local Network permission required to connect to $ip.")
+                    emitMessage(getApplication<Application>().getString(R.string.network_permission_connect, ip))
                     return@launch
                 }
                 val probed = discovery.probeTv(ip)
@@ -275,7 +276,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     SamsungTv(
                         id = existing?.id ?: "manual-$ip",
-                        name = nameInput.trim().ifBlank { existing?.name ?: "Samsung TV ($ip)" },
+                        name = nameInput.trim().ifBlank { existing?.name ?: getApplication<Application>().getString(R.string.samsung_tv_ip, ip) },
                         ip = ip,
                         modelName = existing?.modelName.orEmpty(),
                         macAddress = cleanMac.ifBlank { existing?.macAddress.orEmpty() },
@@ -288,9 +289,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                 repository.saveOrUpdateTv(tv, setAsActive = true)
                 client.connect(tv)
                 if (probed == null) {
-                    emitMessage("Saved ${tv.name}. Attempting connection...")
+                    emitMessage(getApplication<Application>().getString(R.string.saved_tv_connecting, tv.name))
                 } else {
-                    emitMessage("Found ${probed.name}! Connecting...")
+                    emitMessage(getApplication<Application>().getString(R.string.found_tv_connecting, probed.name))
                 }
             } finally {
                 _isAddingManualTv.value = false
@@ -303,7 +304,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             repository.setActiveTvId(tv.id)
             if (!checkLocalNetworkPermission()) {
                 _hasLocalNetworkPermission.value = false
-                emitMessage("Grant Local Network permission to connect to ${tv.name}.")
+                emitMessage(getApplication<Application>().getString(R.string.grant_permission_connect, tv.name))
                 return@launch
             }
             client.connect(tv)
@@ -313,12 +314,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun reconnectActiveTv() {
         val tv = activeTv.value
         if (tv == null) {
-            emitMessage("No TV selected. Scan or add a TV in Devices.")
+            emitMessage(getApplication<Application>().getString(R.string.no_tv_scan_or_add))
             return
         }
         if (!checkLocalNetworkPermission()) {
             _hasLocalNetworkPermission.value = false
-            emitMessage("Grant Local Network permission to connect to ${tv.name}.")
+            emitMessage(getApplication<Application>().getString(R.string.grant_permission_connect, tv.name))
             return
         }
         client.connect(tv)
@@ -331,11 +332,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun wakeTv(tv: SamsungTv) {
         if (!checkLocalNetworkPermission()) {
             _hasLocalNetworkPermission.value = false
-            emitMessage("Grant Local Network permission to send Wake-on-LAN.")
+            emitMessage(getApplication<Application>().getString(R.string.grant_permission_wol))
             return
         }
         if (!WakeOnLan.isValidMac(tv.macAddress)) {
-            emitMessage("No valid MAC address saved for ${tv.name}. Edit TV to add MAC for Wake-on-LAN.")
+            emitMessage(getApplication<Application>().getString(R.string.no_mac_saved, tv.name))
             return
         }
         viewModelScope.launch {
@@ -343,13 +344,13 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val sent = WakeOnLan.send(tv.macAddress, tv.ip)
                 if (sent) {
-                    emitMessage("Sent Wake-on-LAN packet to ${tv.name}. Waiting for TV...")
+                    emitMessage(getApplication<Application>().getString(R.string.wol_sent, tv.name))
                     delay(2800)
                     if (activeTv.value?.id == tv.id && connectionState.value !is ConnectionState.Connected) {
                         client.connect(tv)
                     }
                 } else {
-                    emitMessage("Could not send Wake-on-LAN packet. Check Wi-Fi connection.")
+                    emitMessage(getApplication<Application>().getString(R.string.wol_failed))
                 }
             } finally {
                 _isWaking.value = false
@@ -360,7 +361,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun handlePowerButton() {
         val tv = activeTv.value
         if (tv == null) {
-            emitMessage("No TV selected. Add a TV in the Devices tab.")
+            emitMessage(getApplication<Application>().getString(R.string.no_tv_in_devices))
             return
         }
         if (connectionState.value is ConnectionState.Connected) {
@@ -368,7 +369,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         } else if (WakeOnLan.isValidMac(tv.macAddress)) {
             wakeTv(tv)
         } else {
-            emitMessage("TV is offline. Connecting or add MAC address in Devices for Wake-on-LAN.")
+            emitMessage(getApplication<Application>().getString(R.string.tv_offline_wake))
             client.connect(tv)
         }
     }
@@ -382,12 +383,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun updateMacAddress(tvId: String, macAddress: String) {
         val clean = macAddress.trim()
         if (clean.isNotBlank() && !WakeOnLan.isValidMac(clean)) {
-            emitMessage("Invalid MAC address format (use AA:BB:CC:DD:EE:FF).")
+            emitMessage(getApplication<Application>().getString(R.string.invalid_mac))
             return
         }
         viewModelScope.launch {
             repository.updateMacAddress(tvId, clean)
-            emitMessage("Updated MAC address.")
+            emitMessage(getApplication<Application>().getString(R.string.mac_updated))
         }
     }
 
@@ -405,7 +406,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                 client.disconnect(resetState = true)
             }
             repository.removeTv(tvId)
-            emitMessage("Removed saved TV.")
+            emitMessage(getApplication<Application>().getString(R.string.tv_removed))
         }
     }
 
@@ -450,7 +451,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun launchApp(app: TvApp) {
         val tv = activeTv.value
         if (tv == null) {
-            emitMessage("No active TV selected.")
+            emitMessage(getApplication<Application>().getString(R.string.no_active_tv))
             return
         }
         viewModelScope.launch {
@@ -459,9 +460,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                 connectionState.value is ConnectionState.Connected &&
                 client.launchApp(app.appId, app.appType)
             if (restOk || wsSent) {
-                emitMessage("Launching ${app.name}...")
+                emitMessage(getApplication<Application>().getString(R.string.launching_app, app.name))
             } else {
-                emitMessage("Could not launch ${app.name}. Make sure TV is connected.")
+                emitMessage(getApplication<Application>().getString(R.string.launch_app_failed, app.name))
             }
         }
     }
@@ -488,9 +489,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             lastDisconnectedWarnMs = now
             val tv = activeTv.value
             if (tv == null) {
-                emitMessage("No TV connected. Add a TV in Devices.")
+                emitMessage(getApplication<Application>().getString(R.string.no_tv_connected))
             } else {
-                emitMessage("TV is not connected. Tap Reconnect.")
+                emitMessage(getApplication<Application>().getString(R.string.tv_not_connected))
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.example.freetvremote
 
 import com.example.freetvremote.model.SamsungKey
+import com.example.freetvremote.model.AppLanguage
 import com.example.freetvremote.model.SamsungTv
 import com.example.freetvremote.network.SamsungTvDiscovery
 import com.example.freetvremote.network.WakeOnLan
@@ -12,6 +13,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SamsungRemoteUnitTest {
+
+    @Test
+    fun appLanguage_recognizesSupportedLocalesAndDefaultsUnsupportedLocalesToSystem() {
+        assertEquals(AppLanguage.FRENCH, AppLanguage.fromLanguageTags("fr-FR"))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromLanguageTags("en-US"))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromLanguageTags("de-DE"))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromLanguageTags(""))
+    }
 
     @Test
     fun wakeOnLan_validatesMacFormats() {

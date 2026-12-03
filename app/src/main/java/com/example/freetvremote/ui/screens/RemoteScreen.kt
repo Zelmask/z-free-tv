@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.example.freetvremote.model.ConnectionState
 import com.example.freetvremote.model.ControlMode
 import com.example.freetvremote.model.SamsungKey
@@ -293,7 +294,7 @@ private fun RemoteHeader(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Keyboard,
-                contentDescription = "Send text to TV"
+                contentDescription = stringResource(com.example.freetvremote.R.string.send_text_content_description)
             )
         }
     }
@@ -333,7 +334,7 @@ private fun RemoteConnectionBanners(
             if (showOfflineBanner) {
                 val errorMsg = (connectionState as? ConnectionState.Error)?.message
                 OfflineBanner(
-                    message = errorMsg ?: "Not connected to ${activeTv.name}.",
+                    message = errorMsg ?: stringResource(com.example.freetvremote.R.string.not_connected_to, activeTv.name),
                     hasMac = hasMac,
                     isWaking = isWaking,
                     onReconnect = onReconnect,
@@ -361,7 +362,7 @@ private fun ControlModeSelector(
                 onClick = { onControlModeChange(mode) }
             ) {
                 Text(
-                    text = mode.label,
+                    text = stringResource(mode.labelRes),
                     style = MaterialTheme.typography.labelLarge
                 )
             }
@@ -428,12 +429,12 @@ private fun EmptyTvBanner(onFindTvs: () -> Unit) {
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Connect your Samsung TV",
+                    text = stringResource(com.example.freetvremote.R.string.connect_samsung_tv),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Scan your Wi-Fi network or enter your TV's IP address.",
+                    text = stringResource(com.example.freetvremote.R.string.scan_wifi_or_enter_ip),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -448,7 +449,7 @@ private fun EmptyTvBanner(onFindTvs: () -> Unit) {
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Find TV")
+                Text(stringResource(com.example.freetvremote.R.string.find_tv))
             }
         }
     }
@@ -478,12 +479,12 @@ private fun PairingRequiredBanner() {
             )
             Column {
                 Text(
-                    text = "Check your TV screen",
+                    text = stringResource(com.example.freetvremote.R.string.check_tv_screen),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Use your physical remote to select \"Allow\" on the Samsung pairing popup.",
+                    text = stringResource(com.example.freetvremote.R.string.pairing_allow_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -544,7 +545,7 @@ private fun OfflineBanner(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Reconnect")
+                    Text(stringResource(com.example.freetvremote.R.string.reconnect))
                 }
 
                 if (hasMac) {
@@ -560,7 +561,7 @@ private fun OfflineBanner(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isWaking) "Waking…" else "Wake TV")
+                        Text(if (isWaking) stringResource(com.example.freetvremote.R.string.waking) else stringResource(com.example.freetvremote.R.string.wake_tv))
                     }
                 }
             }

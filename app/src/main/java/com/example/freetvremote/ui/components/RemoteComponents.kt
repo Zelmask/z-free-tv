@@ -88,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.example.freetvremote.model.ConnectionState
 import com.example.freetvremote.model.SamsungKey
 import com.example.freetvremote.model.SamsungTv
@@ -115,13 +116,13 @@ fun TvStatusPill(
     modifier: Modifier = Modifier
 ) {
     val (dotColor, statusText, isConnecting) = when (connectionState) {
-        is ConnectionState.Connected -> Triple(StatusConnectedGreen, "Connected", false)
-        is ConnectionState.Connecting -> Triple(MaterialTheme.colorScheme.primary, "Connecting…", true)
-        is ConnectionState.PairingRequired -> Triple(StatusPairingAmber, "Allow on TV", false)
-        is ConnectionState.Error -> Triple(MaterialTheme.colorScheme.error, "Offline", false)
+        is ConnectionState.Connected -> Triple(StatusConnectedGreen, stringResource(com.example.freetvremote.R.string.status_connected), false)
+        is ConnectionState.Connecting -> Triple(MaterialTheme.colorScheme.primary, stringResource(com.example.freetvremote.R.string.status_connecting), true)
+        is ConnectionState.PairingRequired -> Triple(StatusPairingAmber, stringResource(com.example.freetvremote.R.string.status_allow_on_tv), false)
+        is ConnectionState.Error -> Triple(MaterialTheme.colorScheme.error, stringResource(com.example.freetvremote.R.string.status_offline), false)
         ConnectionState.Disconnected -> Triple(
             MaterialTheme.colorScheme.onSurfaceVariant,
-            if (activeTv == null) "No TV" else "Disconnected",
+            if (activeTv == null) stringResource(com.example.freetvremote.R.string.status_no_tv) else stringResource(com.example.freetvremote.R.string.status_disconnected),
             false
         )
     }
@@ -157,14 +158,14 @@ fun TvStatusPill(
 
             Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
-                    text = activeTv?.name ?: "Select Samsung TV",
+                    text = activeTv?.name ?: stringResource(com.example.freetvremote.R.string.select_samsung_tv),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (activeTv != null) "$statusText • ${activeTv.ip}" else "Tap to scan or add TV",
+                    text = if (activeTv != null) "$statusText • ${activeTv.ip}" else stringResource(com.example.freetvremote.R.string.tap_to_scan_or_add),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -174,7 +175,7 @@ fun TvStatusPill(
 
             Icon(
                 imageVector = Icons.Rounded.SwapHoriz,
-                contentDescription = "Switch TV",
+                contentDescription = stringResource(com.example.freetvremote.R.string.switch_tv),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )
@@ -216,7 +217,7 @@ fun TopHardwareRow(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.PowerSettingsNew,
-                    contentDescription = if (isConnected) "Power" else "Wake TV",
+                    contentDescription = if (isConnected) stringResource(com.example.freetvremote.R.string.power) else stringResource(com.example.freetvremote.R.string.wake_tv),
                     tint = if (isConnected) PowerRed else if (hasMacForWake) StatusConnectedGreen else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(26.dp)
                 )
@@ -225,28 +226,28 @@ fun TopHardwareRow(
 
         QuickPillKey(
             icon = Icons.Rounded.SettingsInputHdmi,
-            label = "Source",
+            label = stringResource(com.example.freetvremote.R.string.source),
             hapticsEnabled = hapticsEnabled,
             onClick = { onKeyClick(SamsungKey.SOURCE) }
         )
 
         QuickPillKey(
             icon = Icons.Rounded.Home,
-            label = "Home",
+            label = stringResource(com.example.freetvremote.R.string.home),
             hapticsEnabled = hapticsEnabled,
             onClick = { onKeyClick(SamsungKey.HOME) }
         )
 
         QuickPillKey(
             icon = Icons.Rounded.Menu,
-            label = "Menu",
+            label = stringResource(com.example.freetvremote.R.string.menu),
             hapticsEnabled = hapticsEnabled,
             onClick = { onKeyClick(SamsungKey.MENU) }
         )
 
         QuickPillKey(
             icon = Icons.Rounded.Info,
-            label = "Info",
+            label = stringResource(com.example.freetvremote.R.string.info),
             hapticsEnabled = hapticsEnabled,
             onClick = { onKeyClick(SamsungKey.INFO) }
         )
@@ -342,7 +343,7 @@ fun DPadControl(
             // Up
             RepeatableIconPad(
                 icon = Icons.Rounded.KeyboardArrowUp,
-                contentDescription = "Up",
+                contentDescription = stringResource(com.example.freetvremote.R.string.up),
                 hapticsEnabled = hapticsEnabled,
                 onTrigger = { onKey(SamsungKey.UP) },
                 modifier = Modifier
@@ -354,7 +355,7 @@ fun DPadControl(
             // Down
             RepeatableIconPad(
                 icon = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = "Down",
+                contentDescription = stringResource(com.example.freetvremote.R.string.down),
                 hapticsEnabled = hapticsEnabled,
                 onTrigger = { onKey(SamsungKey.DOWN) },
                 modifier = Modifier
@@ -366,7 +367,7 @@ fun DPadControl(
             // Left
             RepeatableIconPad(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = "Left",
+                contentDescription = stringResource(com.example.freetvremote.R.string.left),
                 hapticsEnabled = hapticsEnabled,
                 onTrigger = { onKey(SamsungKey.LEFT) },
                 modifier = Modifier
@@ -378,7 +379,7 @@ fun DPadControl(
             // Right
             RepeatableIconPad(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Right",
+                contentDescription = stringResource(com.example.freetvremote.R.string.right),
                 hapticsEnabled = hapticsEnabled,
                 onTrigger = { onKey(SamsungKey.RIGHT) },
                 modifier = Modifier
@@ -417,7 +418,7 @@ fun DPadControl(
         ) {
             SecondaryActionButton(
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                label = "Back",
+                label = stringResource(com.example.freetvremote.R.string.back),
                 hapticsEnabled = hapticsEnabled,
                 onClick = { onKey(SamsungKey.BACK) },
                 modifier = Modifier.weight(1f),
@@ -425,7 +426,7 @@ fun DPadControl(
             )
             SecondaryActionButton(
                 icon = Icons.Rounded.Tv,
-                label = "Guide",
+                label = stringResource(com.example.freetvremote.R.string.guide),
                 hapticsEnabled = hapticsEnabled,
                 onClick = { onKey(SamsungKey.GUIDE) },
                 modifier = Modifier.weight(1f),
@@ -433,7 +434,7 @@ fun DPadControl(
             )
             SecondaryActionButton(
                 icon = Icons.Rounded.Close,
-                label = "Exit",
+                label = stringResource(com.example.freetvremote.R.string.exit),
                 hapticsEnabled = hapticsEnabled,
                 onClick = { onKey(SamsungKey.EXIT) },
                 modifier = Modifier.weight(1f),
@@ -566,7 +567,7 @@ fun TouchpadControl(
                         modifier = Modifier.size(if (compact) 30.dp else 36.dp)
                     )
                     Text(
-                        text = "Drag to move cursor • Tap to click",
+                        text = stringResource(com.example.freetvremote.R.string.drag_touchpad_hint),
                         style = if (compact) {
                             MaterialTheme.typography.bodySmall
                         } else {
@@ -575,7 +576,7 @@ fun TouchpadControl(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Works best in Samsung TV browser & apps",
+                        text = stringResource(com.example.freetvremote.R.string.touchpad_hint),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
@@ -589,7 +590,7 @@ fun TouchpadControl(
         ) {
             SecondaryActionButton(
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                label = "Back",
+                label = stringResource(com.example.freetvremote.R.string.back),
                 hapticsEnabled = hapticsEnabled,
                 onClick = { onKey(SamsungKey.BACK) },
                 modifier = Modifier.weight(1f),
@@ -597,7 +598,7 @@ fun TouchpadControl(
             )
             SecondaryActionButton(
                 icon = Icons.AutoMirrored.Rounded.KeyboardReturn,
-                label = "Select",
+                label = stringResource(com.example.freetvremote.R.string.select),
                 hapticsEnabled = hapticsEnabled,
                 onClick = { onKey(SamsungKey.ENTER) },
                 modifier = Modifier.weight(1f),
@@ -605,7 +606,7 @@ fun TouchpadControl(
             )
             SecondaryActionButton(
                 icon = Icons.Rounded.Close,
-                label = "Exit",
+                label = stringResource(com.example.freetvremote.R.string.exit),
                 hapticsEnabled = hapticsEnabled,
                 onClick = { onKey(SamsungKey.EXIT) },
                 modifier = Modifier.weight(1f),
@@ -832,11 +833,11 @@ fun VolumeChannelSection(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
-                        contentDescription = "Mute",
+                        contentDescription = stringResource(com.example.freetvremote.R.string.mute),
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "Mute",
+                        text = stringResource(com.example.freetvremote.R.string.mute),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -861,11 +862,11 @@ fun VolumeChannelSection(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.List,
-                        contentDescription = "Channel List",
+                        contentDescription = stringResource(com.example.freetvremote.R.string.channel_list),
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "Ch List",
+                        text = stringResource(com.example.freetvremote.R.string.channel_list_short),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -963,12 +964,12 @@ fun MediaPlaybackStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val items = listOf(
-                Triple(Icons.Rounded.FastRewind, "Rewind", SamsungKey.REWIND),
-                Triple(Icons.Rounded.PlayArrow, "Play", SamsungKey.PLAY),
-                Triple(Icons.Rounded.Pause, "Pause", SamsungKey.PAUSE),
-                Triple(Icons.Rounded.Stop, "Stop", SamsungKey.STOP),
-                Triple(Icons.Rounded.FastForward, "Fast Forward", SamsungKey.FAST_FORWARD),
-                Triple(Icons.Rounded.ClosedCaption, "Subtitles", SamsungKey.SUBTITLE)
+                Triple(Icons.Rounded.FastRewind, stringResource(com.example.freetvremote.R.string.rewind), SamsungKey.REWIND),
+                Triple(Icons.Rounded.PlayArrow, stringResource(com.example.freetvremote.R.string.play), SamsungKey.PLAY),
+                Triple(Icons.Rounded.Pause, stringResource(com.example.freetvremote.R.string.pause), SamsungKey.PAUSE),
+                Triple(Icons.Rounded.Stop, stringResource(com.example.freetvremote.R.string.stop), SamsungKey.STOP),
+                Triple(Icons.Rounded.FastForward, stringResource(com.example.freetvremote.R.string.fast_forward), SamsungKey.FAST_FORWARD),
+                Triple(Icons.Rounded.ClosedCaption, stringResource(com.example.freetvremote.R.string.subtitles), SamsungKey.SUBTITLE)
             )
 
             items.forEach { (icon, desc, key) ->
@@ -1038,11 +1039,11 @@ fun TvTextInputDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Send Text to TV") },
+        title = { Text(stringResource(com.example.freetvremote.R.string.send_text_to_tv)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Open a search bar or text box on your Samsung TV, then type below to send text directly.",
+                    text = stringResource(com.example.freetvremote.R.string.send_text_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1050,7 +1051,7 @@ fun TvTextInputDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Text or search query") },
+                    label = { Text(stringResource(com.example.freetvremote.R.string.text_or_search)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(
@@ -1074,14 +1075,14 @@ fun TvTextInputDialog(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
-                        Text("TV Back", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(com.example.freetvremote.R.string.tv_back), style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = { onSendKey(SamsungKey.ENTER) },
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
-                        Text("TV Enter", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(com.example.freetvremote.R.string.tv_enter), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -1101,12 +1102,12 @@ fun TvTextInputDialog(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Send")
+                Text(stringResource(com.example.freetvremote.R.string.send))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(com.example.freetvremote.R.string.close))
             }
         }
     )
@@ -1143,13 +1144,13 @@ fun LocalNetworkPermissionCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Local Network Permission Needed",
+                        text = stringResource(com.example.freetvremote.R.string.local_network_permission_needed),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
-                        text = "Android blocks local Wi-Fi TV connections until you allow Local Network access.",
+                        text = stringResource(com.example.freetvremote.R.string.local_network_permission_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f)
                     )
@@ -1159,7 +1160,7 @@ fun LocalNetworkPermissionCard(
                 onClick = onGrantPermission,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Allow Local Network")
+                Text(stringResource(com.example.freetvremote.R.string.allow_local_network))
             }
         }
     }

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.example.freetvremote.model.ConnectionState
 import com.example.freetvremote.model.SamsungAppCatalog
 import com.example.freetvremote.model.SamsungTv
@@ -87,9 +88,9 @@ fun AppsScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("TV Apps")
+                        Text(stringResource(com.example.freetvremote.R.string.apps_title))
                         Text(
-                            text = activeTv?.name ?: "No TV selected",
+                            text = activeTv?.name ?: stringResource(com.example.freetvremote.R.string.no_tv_selected),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -100,7 +101,7 @@ fun AppsScreen(
                         IconButton(onClick = onRefreshApps) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Refresh TV apps"
+                                contentDescription = stringResource(com.example.freetvremote.R.string.refresh_tv_apps)
                             )
                         }
                     }
@@ -128,17 +129,17 @@ fun AppsScreen(
                         modifier = Modifier.size(48.dp)
                     )
                     Text(
-                        text = "Connect to load TV apps",
+                        text = stringResource(com.example.freetvremote.R.string.connect_to_load_apps),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Once connected, your Samsung TV's installed streaming apps will appear here for one-tap launching.",
+                        text = stringResource(com.example.freetvremote.R.string.apps_connect_description),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(onClick = onNavigateToDevices) {
-                        Text("Manage Devices")
+                        Text(stringResource(com.example.freetvremote.R.string.manage_devices))
                     }
                 }
             }
@@ -161,14 +162,14 @@ fun AppsScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search TV apps…") },
+                        placeholder = { Text(stringResource(com.example.freetvremote.R.string.search_tv_apps)) },
                         leadingIcon = {
                             Icon(Icons.Rounded.Search, contentDescription = null)
                         },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Clear, contentDescription = "Clear search")
+                                    Icon(Icons.Rounded.Clear, contentDescription = stringResource(com.example.freetvremote.R.string.clear_search))
                                 }
                             }
                         },
@@ -189,9 +190,9 @@ fun AppsScreen(
                         ) {
                             Text(
                                 text = if (installedApps.isEmpty()) {
-                                    "TV did not return its app list. Try refreshing or use popular Samsung shortcuts below."
+                                    stringResource(com.example.freetvremote.R.string.no_app_list)
                                 } else {
-                                    "No apps match \"$searchQuery\""
+                                    stringResource(com.example.freetvremote.R.string.no_apps_match, searchQuery)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -204,7 +205,7 @@ fun AppsScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Retry Loading Apps")
+                                    Text(stringResource(com.example.freetvremote.R.string.retry_loading_apps))
                                 }
                             }
                         }
@@ -277,7 +278,7 @@ private fun TvAppCard(
 
                 Icon(
                     imageVector = Icons.Rounded.PlayCircle,
-                    contentDescription = "Launch ${app.name}",
+                    contentDescription = stringResource(com.example.freetvremote.R.string.launch_app, app.name),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -293,7 +294,7 @@ private fun TvAppCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (app.isRunning) "Running on TV" else "Tap to launch",
+                    text = if (app.isRunning) stringResource(com.example.freetvremote.R.string.running_on_tv) else stringResource(com.example.freetvremote.R.string.tap_to_launch),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (app.isRunning) StatusConnectedGreen else MaterialTheme.colorScheme.onSurfaceVariant
                 )

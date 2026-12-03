@@ -17,9 +17,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -30,11 +35,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.freetvremote.model.AppLanguage
 import com.example.freetvremote.model.ControlMode
 import com.example.freetvremote.model.ThemePreference
 import com.example.freetvremote.ui.theme.FreetvremoteTheme
@@ -42,11 +53,13 @@ import com.example.freetvremote.ui.theme.FreetvremoteTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    appLanguage: AppLanguage,
     themePreference: ThemePreference,
     hapticsEnabled: Boolean,
     deviceHapticsEnabled: Boolean,
     autoReconnect: Boolean,
     defaultControlMode: ControlMode,
+    onAppLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (ThemePreference) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
     onOpenSystemHapticsSettings: () -> Unit,
@@ -54,12 +67,13 @@ fun SettingsScreen(
     onControlModeChange: (ControlMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var languageMenuExpanded by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Settings") }
+                title = { Text(stringResource(com.example.freetvremote.R.string.settings_title)) }
             )
         }
     ) { innerPadding ->
@@ -88,11 +102,43 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Appearance",
+                            text = stringResource(com.example.freetvremote.R.string.appearance),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
+
+                        ExposedDropdownMenuBox(
+                            expanded = languageMenuExpanded,
+                            onExpandedChange = { languageMenuExpanded = it }
+                        ) {
+                            OutlinedTextField(
+                                value = stringResource(appLanguage.labelRes),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(com.example.freetvremote.R.string.app_language)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageMenuExpanded)
+                                },
+                                modifier = Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = languageMenuExpanded,
+                                onDismissRequest = { languageMenuExpanded = false }
+                            ) {
+                                AppLanguage.entries.forEach { language ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(language.labelRes)) },
+                                        onClick = {
+                                            languageMenuExpanded = false
+                                            onAppLanguageChange(language)
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             ThemePreference.entries.forEachIndexed { index, pref ->
@@ -104,13 +150,13 @@ fun SettingsScreen(
                                     selected = themePreference == pref,
                                     onClick = { onThemeChange(pref) }
                                 ) {
-                                    Text(pref.label)
+                                    Text(stringResource(pref.labelRes))
                                 }
                             }
                         }
 
                         Text(
-                            text = "Default Remote Layout",
+                            text = stringResource(com.example.freetvremote.R.string.default_remote_layout),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -127,7 +173,7 @@ fun SettingsScreen(
                                     selected = defaultControlMode == mode,
                                     onClick = { onControlModeChange(mode) }
                                 ) {
-                                    Text(mode.label)
+                                    Text(stringResource(mode.labelRes))
                                 }
                             }
                         }
@@ -148,18 +194,18 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "Behavior",
+                            text = stringResource(com.example.freetvremote.R.string.behavior),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
 
                         ToggleSettingRow(
-                            title = "Haptic feedback",
+                            title = stringResource(com.example.freetvremote.R.string.haptic_feedback),
                             subtitle = if (deviceHapticsEnabled) {
-                                "Subtle vibration when pressing remote buttons"
+                                stringResource(com.example.freetvremote.R.string.haptic_feedback_enabled)
                             } else {
-                                "Disabled in system settings. Turn on Touch haptics to feel button feedback."
+                                stringResource(com.example.freetvremote.R.string.haptic_feedback_disabled)
                             },
                             checked = hapticsEnabled,
                             enabled = deviceHapticsEnabled,
@@ -167,13 +213,13 @@ fun SettingsScreen(
                         )
                         if (!deviceHapticsEnabled) {
                             TextButton(onClick = onOpenSystemHapticsSettings) {
-                                Text("Open sound & vibration settings")
+                                Text(stringResource(com.example.freetvremote.R.string.open_haptics_settings))
                             }
                         }
 
                         ToggleSettingRow(
-                            title = "Auto-reconnect on launch",
-                            subtitle = "Automatically connect to your active TV when opening the app",
+                            title = stringResource(com.example.freetvremote.R.string.auto_reconnect),
+                            subtitle = stringResource(com.example.freetvremote.R.string.auto_reconnect_description),
                             checked = autoReconnect,
                             onCheckedChange = onAutoReconnectChange
                         )
@@ -205,23 +251,23 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Samsung TV Setup Tips",
+                                text = stringResource(com.example.freetvremote.R.string.samsung_setup_tips),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(
-                            text = "• Same Wi-Fi: Your phone and Samsung TV must be on the same local network (avoid guest Wi-Fi isolation).",
+                            text = stringResource(com.example.freetvremote.R.string.tip_same_wifi),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "• Pairing popup: On first connect, select \"Allow\" on your TV screen. In TV Settings → General → External Device Manager → Device Connection Manager, set Access Notification to \"First Time Only\".",
+                            text = stringResource(com.example.freetvremote.R.string.tip_pairing),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "• Wake-on-LAN: Enable \"Power On with Mobile\" and \"IP Remote\" in TV Settings → General → Network → Expert Settings to wake a sleeping TV.",
+                            text = stringResource(com.example.freetvremote.R.string.tip_wol),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -274,11 +320,13 @@ private fun ToggleSettingRow(
 private fun SettingsScreenPreview() {
     FreetvremoteTheme {
         SettingsScreen(
+            appLanguage = AppLanguage.SYSTEM,
             themePreference = ThemePreference.SYSTEM,
             hapticsEnabled = true,
             deviceHapticsEnabled = true,
             autoReconnect = true,
             defaultControlMode = ControlMode.DPAD,
+            onAppLanguageChange = {},
             onThemeChange = {},
             onHapticsChange = {},
             onOpenSystemHapticsSettings = {},
