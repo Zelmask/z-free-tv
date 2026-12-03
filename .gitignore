@@ -29,6 +29,9 @@ render.experimental.xml
 *.jks
 *.keystore
 
+# Machine-specific release signing settings
+/release-local.ps1
+
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 

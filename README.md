@@ -39,6 +39,16 @@ Gradle uses the JDK already provided by the environment through `JAVA_HOME` or `
 .\gradlew.bat assembleDebug
 ```
 
+## Create a signed release
+
+From PowerShell in the project directory, pass the path to your existing release keystore and its key alias:
+
+```powershell
+.\release.ps1 -KeystorePath 'C:\path\to\release-key.jks' -KeyAlias 'your-key-alias'
+```
+
+The script builds and signs the release APK, verifies it, and writes `app\release\z-free-tv.apk` with a matching `z-free-tv.apk.sha256` checksum file. It securely prompts for the keystore and key passwords; they are not saved to disk or the repository.
+
 ## License
 
 ZFreeTv is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE) for the full license text.
