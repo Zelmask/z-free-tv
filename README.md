@@ -69,20 +69,20 @@ Captured from the running app on an Android phone. TV name, model, and network a
 
 ### Remote
 
-![Remote screen with D-pad controls](docs/screenshots/remote.png)
+[<img src="docs/screenshots/remote.png" width="300" alt="Remote screen with D-pad controls">](docs/screenshots/remote.png)
 
 ### TV Apps
 
-![Installed TV apps screen](docs/screenshots/apps.png)
+[<img src="docs/screenshots/apps.png" width="300" alt="Installed TV apps screen">](docs/screenshots/apps.png)
 
 ### Devices
 
-![TV discovery and saved devices screen](docs/screenshots/devices.png)
+[<img src="docs/screenshots/devices.png" width="300" alt="TV discovery and saved devices screen">](docs/screenshots/devices.png)
 
 ### Settings
 
-![Settings screen showing the app language selector, appearance, and behavior options](docs/screenshots/settings.png)
+[<img src="docs/screenshots/settings.png" width="300" alt="Settings screen showing the app language selector, appearance, and behavior options">](docs/screenshots/settings.png)
 
-![App language choices: System default, English, and Français](docs/screenshots/settings-language.png)
+[<img src="docs/screenshots/settings-language.png" width="300" alt="App language choices: System default, English, and Français">](docs/screenshots/settings-language.png)
 
-![Settings screen in French](docs/screenshots/settings-fr.png)
+[<img src="docs/screenshots/settings-fr.png" width="300" alt="Settings screen in French">](docs/screenshots/settings-fr.png)
