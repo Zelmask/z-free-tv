@@ -6,22 +6,30 @@ Captured from the running app on an Android phone. Device names and network deta
 
 ![Animated walkthrough of the remote, TV home-screen apps, and update settings](./app-preview.gif)
 
-## Remote
+Captures are numbered in navigation order from left to right. When there are multiple captures in a section, they are ordered from top to bottom. Regenerate the animated preview from all numbered PNGs with:
 
-![Remote screen with D-pad controls](./remote.png)
+```powershell
+.\Create-AppPreviewGif.ps1
+```
 
-## Devices
+The script sorts the numbered captures and shows each one for one second. It requires Java, including Android Studio JBR.
 
-![TV discovery and saved devices screen](./devices.png)
+## 01 - Remote
 
-## TV apps
+![Remote screen with D-pad controls](./01-remote.png)
 
-![TV home-screen app tiles with their current running status](./apps.png)
+## 02 - Apps
 
-## Settings
+![TV home-screen app tiles with their current running status](./02-apps.png)
 
-![Settings screen showing daily GitHub update checks and the manual update action](./settings.png)
+## 03 - Devices
 
-![App language choices: System default, English, and Français](./settings-language.png)
+![TV discovery and saved devices screen](./03-devices.png)
 
-![French settings screen showing the daily update check option](./settings-fr.png)
+## 04-06 - Settings
+
+![App language choices: System default, English, and Français](./04-settings-language.png)
+
+![Settings screen showing daily GitHub update checks and the manual update action](./05-settings.png)
+
+![French settings screen showing the daily update check option](./06-settings-fr.png)
