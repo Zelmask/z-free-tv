@@ -32,8 +32,17 @@ data class TvApp(
     val appId: String,
     val name: String,
     val appType: Int = 2,
-    val isRunning: Boolean = false
-)
+    val isRunning: Boolean? = null,
+    val isVisible: Boolean? = null,
+    val launchTileId: String? = null
+) {
+    val statusAppId: String?
+        get() = when {
+            launchTileId == null -> appId
+            launchTileId.startsWith("d/webapp@") -> appId
+            else -> null
+        }
+}
 
 object SamsungAppCatalog {
     val popularShortcuts = listOf(

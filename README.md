@@ -10,9 +10,12 @@ Available in English and French. The app follows the system language by default 
 
 - Discover TVs on Wi-Fi or add one by IP; pair and save it for later.
 - Control your TV with D-pad, touchpad, or keypad controls.
-- Browse, search, and launch installed TV apps.
+- Browse, search, and launch apps reported by the TV.
 - Wake a supported TV over the network with Wake-on-LAN.
+- Check GitHub for app updates manually or once per day, then download and install them with Android's confirmation.
 - Choose English, French, or the system language, plus appearance, haptics, and auto-reconnect settings.
+
+On supported TVs, the app screen uses the TV's MobileBFF home-screen tiles and their TV-provided launch IDs. This is the launcher list, not a guarantee of every installed package; older TVs can report apps through the remote channel or the strictly verified shortcut fallback. Running indicators use TV status responses, and unknown status is shown as unavailable rather than guessed. Status refreshes on entering the Apps screen and after launches or Home, Back, Source, and OK actions. Launch status is retried for up to about 25 seconds while the app starts; repeated navigation presses are coalesced.
 
 ## Requirements
 
@@ -49,13 +52,15 @@ From PowerShell in the project directory, pass the path to your existing release
 
 The script builds and signs the release APK, verifies it, and writes `app\release\z-free-tv.apk` with a matching `z-free-tv.apk.sha256` checksum file. It securely prompts for the keystore and key passwords; they are not saved to disk or the repository.
 
+Before creating a release, increment `versionCode` and update `versionName` in `app\build.gradle.kts`. Publish a stable GitHub release whose tag matches `versionName`, and upload the signed APK as `z-free-tv.apk`. The app checks that release's GitHub SHA-256 digest and package identity before opening Android's installer. Android still requires the user to confirm installation, and the APK must use the same signing key as the installed app.
+
 ## License
 
 ZFreeTv is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE) for the full license text.
 
 ## Privacy
 
-Saved TV details and pairing information stay on the device. ZFreeTv requires local network access to discover and control TVs; no account is required.
+Saved TV details and pairing information stay on the device. ZFreeTv requires local network access to discover and control TVs; no account is required. When daily update checks are enabled, the app contacts the public GitHub releases API. Downloaded APKs are SHA-256 checked before Android's installer is opened.
 
 ## App screenshots
 

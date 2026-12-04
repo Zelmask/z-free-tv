@@ -54,7 +54,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.example.freetvremote.model.ConnectionState
-import com.example.freetvremote.model.SamsungAppCatalog
 import com.example.freetvremote.model.SamsungTv
 import com.example.freetvremote.model.TvApp
 import com.example.freetvremote.ui.theme.FreetvremoteTheme
@@ -211,16 +210,8 @@ fun AppsScreen(
                         }
                     }
 
-                    if (installedApps.isEmpty() && searchQuery.isBlank()) {
-                        items(SamsungAppCatalog.popularShortcuts, key = { "popular-${it.appId}" }) { app ->
-                            TvAppCard(
-                                app = app,
-                                onClick = { onLaunchApp(app) }
-                            )
-                        }
-                    }
                 } else {
-                    items(filteredApps, key = { it.appId }) { app ->
+                    items(filteredApps, key = { it.launchTileId ?: it.appId }) { app ->
                         TvAppCard(
                             app = app,
                             onClick = { onLaunchApp(app) }
@@ -246,7 +237,7 @@ private fun TvAppCard(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             1.dp,
-            if (app.isRunning) StatusConnectedGreen.copy(alpha = 0.6f)
+            if (app.isVisible == true) StatusConnectedGreen.copy(alpha = 0.6f)
             else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
         )
     ) {
@@ -294,9 +285,18 @@ private fun TvAppCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (app.isRunning) stringResource(com.example.freetvremote.R.string.running_on_tv) else stringResource(com.example.freetvremote.R.string.tap_to_launch),
+                    text = when {
+                        app.isVisible == true ->
+                            stringResource(com.example.freetvremote.R.string.running_on_tv)
+                        app.isRunning == true && app.isVisible == false ->
+                            stringResource(com.example.freetvremote.R.string.app_running_background)
+                        app.isRunning == false && app.isVisible == false ->
+                            stringResource(com.example.freetvremote.R.string.tap_to_launch)
+                        else ->
+                            stringResource(com.example.freetvremote.R.string.app_status_unavailable)
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (app.isRunning) StatusConnectedGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (app.isVisible == true) StatusConnectedGreen else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -325,7 +325,7 @@ private fun AppsScreenPreview() {
             activeTv = tv,
             connectionState = ConnectionState.Connected(tv),
             installedApps = listOf(
-                TvApp("1", "YouTube", isRunning = true),
+                TvApp("1", "YouTube", isRunning = true, isVisible = true),
                 TvApp("2", "Netflix"),
                 TvApp("3", "Prime Video"),
                 TvApp("4", "Disney+")

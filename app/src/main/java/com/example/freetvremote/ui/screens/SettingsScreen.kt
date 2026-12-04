@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -48,7 +49,10 @@ import androidx.compose.ui.unit.dp
 import com.example.freetvremote.model.AppLanguage
 import com.example.freetvremote.model.ControlMode
 import com.example.freetvremote.model.ThemePreference
+import com.example.freetvremote.ui.AppUpdateUiState
 import com.example.freetvremote.ui.theme.FreetvremoteTheme
+import java.text.DateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,12 +63,18 @@ fun SettingsScreen(
     deviceHapticsEnabled: Boolean,
     autoReconnect: Boolean,
     defaultControlMode: ControlMode,
+    updateUiState: AppUpdateUiState,
+    canInstallPackages: Boolean,
     onAppLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (ThemePreference) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
     onOpenSystemHapticsSettings: () -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
     onControlModeChange: (ControlMode) -> Unit,
+    onAutoUpdateCheckChange: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onDownloadAndInstallUpdate: () -> Unit,
+    onRequestInstallPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -228,6 +238,17 @@ fun SettingsScreen(
             }
 
             item {
+                AppUpdateSettingsCard(
+                    updateUiState = updateUiState,
+                    canInstallPackages = canInstallPackages,
+                    onAutoUpdateCheckChange = onAutoUpdateCheckChange,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadAndInstallUpdate = onDownloadAndInstallUpdate,
+                    onRequestInstallPermission = onRequestInstallPermission
+                )
+            }
+
+            item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
@@ -272,6 +293,137 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppUpdateSettingsCard(
+    updateUiState: AppUpdateUiState,
+    canInstallPackages: Boolean,
+    onAutoUpdateCheckChange: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onDownloadAndInstallUpdate: () -> Unit,
+    onRequestInstallPermission: () -> Unit
+) {
+    val snapshot = updateUiState.snapshot
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(com.example.freetvremote.R.string.app_updates),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = stringResource(
+                    com.example.freetvremote.R.string.installed_app_version,
+                    com.example.freetvremote.BuildConfig.VERSION_NAME
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            val statusText = when {
+                updateUiState.actionFailed -> stringResource(com.example.freetvremote.R.string.update_action_failed)
+                snapshot.lastCheckFailed -> stringResource(com.example.freetvremote.R.string.update_check_failed)
+                snapshot.updateAvailable -> stringResource(
+                    com.example.freetvremote.R.string.update_available,
+                    snapshot.releaseVersion.orEmpty()
+                )
+                snapshot.releaseVersion != null -> stringResource(com.example.freetvremote.R.string.update_up_to_date)
+                else -> stringResource(com.example.freetvremote.R.string.update_not_checked)
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            snapshot.lastCheckedMs?.let { checkedAt ->
+                Text(
+                    text = stringResource(
+                        com.example.freetvremote.R.string.update_last_checked,
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                            .format(Date(checkedAt))
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            ToggleSettingRow(
+                title = stringResource(com.example.freetvremote.R.string.check_updates_daily),
+                subtitle = stringResource(com.example.freetvremote.R.string.check_updates_daily_description),
+                checked = snapshot.autoCheckEnabled,
+                onCheckedChange = onAutoUpdateCheckChange
+            )
+
+            Button(
+                onClick = onCheckForUpdates,
+                enabled = !updateUiState.isChecking && !updateUiState.isDownloading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    stringResource(
+                        if (updateUiState.isChecking) {
+                            com.example.freetvremote.R.string.checking_for_updates
+                        } else {
+                            com.example.freetvremote.R.string.check_for_updates
+                        }
+                    )
+                )
+            }
+
+            if (snapshot.updateAvailable) {
+                snapshot.releaseName?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.titleSmall)
+                }
+                snapshot.releaseNotes?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (canInstallPackages) {
+                    Button(
+                        onClick = onDownloadAndInstallUpdate,
+                        enabled = !updateUiState.isChecking && !updateUiState.isDownloading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            stringResource(
+                                if (updateUiState.isDownloading) {
+                                    com.example.freetvremote.R.string.downloading_update
+                                } else {
+                                    com.example.freetvremote.R.string.download_and_install_update
+                                }
+                            )
+                        )
+                    }
+                } else {
+                    TextButton(
+                        onClick = onRequestInstallPermission,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(com.example.freetvremote.R.string.allow_app_installs))
+                    }
+                    Text(
+                        text = stringResource(com.example.freetvremote.R.string.install_permission_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -326,12 +478,18 @@ private fun SettingsScreenPreview() {
             deviceHapticsEnabled = true,
             autoReconnect = true,
             defaultControlMode = ControlMode.DPAD,
+            updateUiState = AppUpdateUiState(),
+            canInstallPackages = true,
             onAppLanguageChange = {},
             onThemeChange = {},
             onHapticsChange = {},
             onOpenSystemHapticsSettings = {},
             onAutoReconnectChange = {},
-            onControlModeChange = {}
+            onControlModeChange = {},
+            onAutoUpdateCheckChange = {},
+            onCheckForUpdates = {},
+            onDownloadAndInstallUpdate = {},
+            onRequestInstallPermission = {}
         )
     }
 }
