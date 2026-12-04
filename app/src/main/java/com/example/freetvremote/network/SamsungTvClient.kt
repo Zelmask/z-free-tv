@@ -1,6 +1,5 @@
 package com.example.freetvremote.network
 
-import android.util.Base64
 import android.util.Log
 import com.example.freetvremote.model.ConnectionState
 import com.example.freetvremote.model.SamsungAppCatalog
@@ -18,18 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import org.json.JSONException
-import org.json.JSONObject
-import java.io.IOException
-import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 class SamsungTvClient(
     private val onTokenReceived: (tvId: String, token: String) -> Unit,
@@ -37,11 +27,13 @@ class SamsungTvClient(
     private val onCertificateReceived: (tvId: String, fingerprint: String) -> Unit
 ) {
     private val wsClientBase = OkHttpClient.Builder()
-        .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
-        .pingInterval(20, java.util.concurrent.TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(20, TimeUnit.SECONDS)
         .build()
-    private val restClient: OkHttpClient = SamsungSslHelper.createProbeClient()
+    private val remoteControlClient = SamsungRemoteControlClient()
+    private val mobileBffClient = SamsungMobileBffClient()
+    private val restClient = SamsungTvRestClient()
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
@@ -49,10 +41,17 @@ class SamsungTvClient(
     private val _installedApps = MutableStateFlow<List<TvApp>>(emptyList())
     val installedApps: StateFlow<List<TvApp>> = _installedApps.asStateFlow()
 
-    private val appFallbackScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var activeSocket: WebSocket? = null
+    private val appStatusScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appStatusRequestId = AtomicLong()
+    private var activeWebSocketClient: OkHttpClient? = null
     private var activeTv: SamsungTv? = null
-    private var appFallbackJob: Job? = null
+    private var appStatusJob: Job? = null
+    private var appStatusRefreshJob: Job? = null
+    private var appListFallbackJob: Job? = null
+
+    @Volatile
+    private var mobileBffAppsReceived = false
+
     @Volatile
     private var connectionGeneration = 0L
 
@@ -66,23 +65,6 @@ class SamsungTvClient(
         activeTv = tv
         _connectionState.value = ConnectionState.Connecting(tv)
 
-        val encodedAppName = encodeAppName("FreeTV Remote")
-        val scheme = if (tv.useSsl) "wss" else "ws"
-        val port = if (tv.useSsl) 8002 else 8001
-        val tokenParam = if (tv.useSsl && !tv.token.isNullOrBlank()) {
-            "&token=${URLEncoder.encode(tv.token, "UTF-8")}"
-        } else {
-            ""
-        }
-        val url = "$scheme://${tv.ip}:$port/api/v2/channels/samsung.remote.control?name=$encodedAppName$tokenParam"
-        Log.d(TAG, "Connecting to TV ${tv.name} at $scheme://${tv.ip}:$port (hasToken=${!tv.token.isNullOrBlank()})")
-
-        val request = try {
-            Request.Builder().url(url).build()
-        } catch (_: IllegalArgumentException) {
-            _connectionState.value = ConnectionState.Error("Invalid TV IP address.", tv)
-            return
-        }
         val wsClient = SamsungSslHelper.createLocalTvClient(
             connectTimeoutSeconds = 6,
             readTimeoutSeconds = 0,
@@ -92,61 +74,35 @@ class SamsungTvClient(
                 onCertificateReceived(tv.id, fingerprint)
             }
         )
-        activeSocket = wsClient.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (generation != connectionGeneration) return
-                Log.d(TAG, "WebSocket opened for ${tv.ip}")
-                if (tv.useSsl && tv.token.isNullOrBlank()) {
-                    _connectionState.value = ConnectionState.PairingRequired(tv)
-                }
+        activeWebSocketClient = wsClient
+        remoteControlClient.connect(
+            tv = tv,
+            generation = generation,
+            wsClient = wsClient,
+            isCurrentGeneration = { it == connectionGeneration },
+            onEvent = { event -> handleRemoteEvent(tv, generation, event) },
+            onFailure = { error -> handleRemoteFailure(tv, generation, error) },
+            onClosed = { code, reason -> handleRemoteClosed(tv, generation, code, reason) },
+            onInvalidAddress = {
+                _connectionState.value = ConnectionState.Error("Invalid TV IP address.", tv)
             }
-
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                if (generation != connectionGeneration) return
-                handleIncomingMessage(tv, text)
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (generation != connectionGeneration) return
-                activeSocket = null
-                val failureMessage = redactToken(t.message ?: "Connection failed")
-                Log.w(TAG, "WS failure for ${tv.ip}: ${t.javaClass.simpleName}: $failureMessage")
-                val certificateChanged = generateSequence(t) { it.cause }
-                    .any { it.message?.contains("certificate fingerprint changed", ignoreCase = true) == true }
-                val reason = when {
-                    certificateChanged ->
-                        "TV security certificate changed. Remove and add the TV again to trust it."
-                    t.message?.contains("EPERM", ignoreCase = true) == true ->
-                        "Local network access denied by Android. Grant Local Network permission."
-                    t.message?.contains("EHOSTUNREACH", ignoreCase = true) == true ||
-                        t.message?.contains("Failed to connect", ignoreCase = true) == true ||
-                        t.message?.contains("timeout", ignoreCase = true) == true ->
-                        "TV is unreachable or powered off (${tv.ip})."
-                    else -> failureMessage
-                }
-                _connectionState.value = ConnectionState.Error(reason, tv)
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (generation != connectionGeneration) return
-                Log.d(TAG, "WS closed for ${tv.ip}: code=$code reason=$reason")
-                activeSocket = null
-                if (_connectionState.value is ConnectionState.Connected ||
-                    _connectionState.value is ConnectionState.PairingRequired
-                ) {
-                    _connectionState.value = ConnectionState.Disconnected
-                }
-            }
-        })
+        )
     }
 
     fun disconnect(resetState: Boolean = true) {
         connectionGeneration++
-        appFallbackJob?.cancel()
-        appFallbackJob = null
-        activeSocket?.close(1000, "User disconnected")
-        activeSocket = null
+        appStatusRequestId.incrementAndGet()
+        appStatusJob?.cancel()
+        appStatusJob = null
+        appStatusRefreshJob?.cancel()
+        appStatusRefreshJob = null
+        appListFallbackJob?.cancel()
+        appListFallbackJob = null
+        mobileBffClient.close()
+        remoteControlClient.close()
+        activeWebSocketClient = null
         activeTv = null
+        mobileBffAppsReceived = false
         if (resetState) {
             _installedApps.value = emptyList()
             _connectionState.value = ConnectionState.Disconnected
@@ -154,138 +110,108 @@ class SamsungTvClient(
     }
 
     fun sendKey(key: SamsungKey, cmd: String = "Click"): Boolean {
-        val payload = JSONObject().apply {
-            put("method", "ms.remote.control")
-            put("params", JSONObject().apply {
-                put("Cmd", cmd)
-                put("DataOfCmd", key.code)
-                put("Option", "false")
-                put("TypeOfRemote", "SendRemoteKey")
-            })
-        }
-        return sendJson(payload)
-    }
-
-    fun sendText(text: String): Boolean {
-        val base64Text = Base64.encodeToString(
-            text.toByteArray(Charsets.UTF_8),
-            Base64.NO_WRAP
-        )
-        val payload = JSONObject().apply {
-            put("method", "ms.remote.control")
-            put("params", JSONObject().apply {
-                put("Cmd", base64Text)
-                put("TypeOfRemote", "SendInputString")
-                put("DataOfCmd", "base64")
-            })
-        }
-        return sendJson(payload)
-    }
-
-    fun sendInputEnd(): Boolean {
-        val payload = JSONObject().apply {
-            put("method", "ms.remote.control")
-            put("params", JSONObject().apply {
-                put("TypeOfRemote", "SendInputEnd")
-            })
-        }
-        return sendJson(payload)
-    }
-
-    fun sendMouseMove(dx: Int, dy: Int): Boolean {
-        val payload = JSONObject().apply {
-            put("method", "ms.remote.control")
-            put("params", JSONObject().apply {
-                put("Cmd", "Move")
-                put("Position", JSONObject().apply {
-                    put("x", dx)
-                    put("y", dy)
-                    put("Time", System.currentTimeMillis().toString())
-                })
-                put("TypeOfRemote", "ProcessMouseDevice")
-            })
-        }
-        return sendJson(payload)
-    }
-
-    fun sendMouseClick(): Boolean {
-        val payload = JSONObject().apply {
-            put("method", "ms.remote.control")
-            put("params", JSONObject().apply {
-                put("Cmd", "LeftClick")
-                put("TypeOfRemote", "ProcessMouseDevice")
-            })
-        }
-        return sendJson(payload)
-    }
-
-    fun requestInstalledApps(): Boolean {
-        val payload = JSONObject().apply {
-            put("method", "ms.channel.emit")
-            put("params", JSONObject().apply {
-                put("event", "ed.installedApp.get")
-                put("to", "host")
-            })
-        }
-        val sent = sendJson(payload)
+        val sent = remoteControlClient.sendKey(key, cmd)
         if (sent) {
             activeTv?.let { schedulePopularAppsFallback(it, connectionGeneration) }
+            if (key in APP_STATUS_REFRESH_KEYS) scheduleAppStatusRefresh()
         }
         return sent
     }
 
-    fun launchApp(appId: String, appType: Int = 2): Boolean {
-        val actionType = if (appType == 4) "NATIVE_LAUNCH" else "DEEP_LINK"
-        val payload = JSONObject().apply {
-            put("method", "ms.channel.emit")
-            put("params", JSONObject().apply {
-                put("event", "ed.apps.launch")
-                put("to", "host")
-                put("data", JSONObject().apply {
-                    put("appId", appId)
-                    put("action_type", actionType)
-                })
-            })
+    fun refreshInstalledAppStatuses() {
+        val tv = activeTv ?: return
+        val apps = _installedApps.value
+        if (apps.isEmpty()) {
+            requestInstalledApps()
+        } else {
+            refreshAppStatuses(tv, apps)
         }
-        return sendJson(payload)
     }
 
-    /**
-     * Fallback HTTP REST app launch supported on many Samsung Tizen TVs.
-     */
-    suspend fun launchAppViaRest(ip: String, appId: String): Boolean =
-        withContext(Dispatchers.IO) {
-            try {
-                val request = Request.Builder()
-                    .url("http://$ip:8001/api/v2/applications/$appId")
-                    .post("".toRequestBody("application/json".toMediaType()))
-                    .build()
-                restClient.newCall(request).execute().use { it.isSuccessful }
-            } catch (_: Exception) {
-                false
+    fun scheduleAppStatusRefresh(targetAppId: String? = null) {
+        val tv = activeTv ?: return
+        val generation = connectionGeneration
+        appStatusRefreshJob?.cancel()
+        appStatusRefreshJob = appStatusScope.launch {
+            val retryDelays = if (targetAppId == null) {
+                NAVIGATION_STATUS_REFRESH_DELAYS_MS
+            } else {
+                APP_LAUNCH_STATUS_REFRESH_DELAYS_MS
+            }
+            for (delayMs in retryDelays) {
+                delay(delayMs)
+                if (generation != connectionGeneration || activeTv?.id != tv.id) return@launch
+
+                val apps = _installedApps.value
+                if (apps.isEmpty()) {
+                    requestInstalledApps()
+                } else {
+                    refreshAppStatuses(tv, apps)
+                    appStatusJob?.join()
+                }
+
+                if (targetAppId != null && _installedApps.value.any {
+                        it.statusAppId == targetAppId && it.isVisible == true
+                    }
+                ) {
+                    return@launch
+                }
             }
         }
+    }
 
-    private fun handleIncomingMessage(tv: SamsungTv, text: String) {
-        val json = runCatching { JSONObject(text) }.getOrNull() ?: return
-        val event = json.optString("event")
+    fun sendText(text: String): Boolean = remoteControlClient.sendText(text)
 
+    fun sendInputEnd(): Boolean = remoteControlClient.sendInputEnd()
+
+    fun sendMouseMove(dx: Int, dy: Int): Boolean = remoteControlClient.sendMouseMove(dx, dy)
+
+    fun sendMouseClick(): Boolean = remoteControlClient.sendMouseClick()
+
+    fun requestInstalledApps(): Boolean {
+        appStatusRequestId.incrementAndGet()
+        appStatusJob?.cancel()
+        appStatusJob = null
+        appListFallbackJob?.cancel()
+        appListFallbackJob = null
+        mobileBffAppsReceived = false
+        _installedApps.value = emptyList()
+
+        val sent = remoteControlClient.requestInstalledApps()
+        if (sent) requestMobileBffApps()
+        return sent
+    }
+
+    suspend fun launchApp(app: TvApp): Boolean {
+        val tv = activeTv ?: return false
+        val tileLaunched = app.launchTileId?.let { mobileBffClient.launchAppTile(it) } == true
+        val restLaunched = !tileLaunched && restClient.launchApp(tv.ip, app.appId)
+        val remoteLaunched = !tileLaunched && !restLaunched &&
+            _connectionState.value is ConnectionState.Connected &&
+            remoteControlClient.launchApp(app.appId, app.appType)
+        val launched = tileLaunched || restLaunched || remoteLaunched
+        if (launched) scheduleAppStatusRefresh(app.statusAppId)
+        return launched
+    }
+
+    private fun handleRemoteEvent(
+        tv: SamsungTv,
+        generation: Long,
+        event: SamsungRemoteControlEvent
+    ) {
+        if (generation != connectionGeneration) return
         when (event) {
-            "ms.channel.connect" -> {
-                val data = json.optJSONObject("data")
-                val newToken = data?.optString("token").orEmpty()
-                val updatedTv = if (newToken.isNotBlank()) {
-                    onTokenReceived(tv.id, newToken)
-                    tv.copy(token = newToken)
-                } else {
-                    tv
-                }
+            is SamsungRemoteControlEvent.Connected -> {
+                val updatedTv = event.token?.let { token ->
+                    onTokenReceived(tv.id, token)
+                    tv.copy(token = token)
+                } ?: tv
                 activeTv = updatedTv
                 _connectionState.value = ConnectionState.Connected(updatedTv)
                 requestInstalledApps()
             }
 
-            "ms.channel.unauthorized" -> {
+            SamsungRemoteControlEvent.Unauthorized -> {
                 onTokenInvalidated(tv.id)
                 _connectionState.value = ConnectionState.Error(
                     "TV rejected pairing. Tap Reconnect and select Allow on your TV.",
@@ -293,84 +219,114 @@ class SamsungTvClient(
                 )
             }
 
-            "ms.channel.timeOut" -> {
+            SamsungRemoteControlEvent.PairingTimedOut -> {
                 _connectionState.value = ConnectionState.Error(
                     "Pairing prompt timed out on TV. Tap Reconnect and select Allow.",
                     tv
                 )
             }
 
-            "ed.installedApp.get" -> {
-                val dataObj = json.optJSONObject("data")
-                val appArray = dataObj?.optJSONArray("data") ?: return
-                val apps = buildList {
-                    for (i in 0 until appArray.length()) {
-                        val item = appArray.optJSONObject(i) ?: continue
-                        val appId = item.optString("appId")
-                        val name = item.optString("name")
-                        if (appId.isNotBlank() && name.isNotBlank()) {
-                            add(
-                                TvApp(
-                                    appId = appId,
-                                    name = name,
-                                    appType = item.optInt("app_type", 2),
-                                    isRunning = item.optInt("is_running", 0) == 1
-                                )
-                            )
-                        }
-                    }
-                }.distinctBy { it.appId }.sortedBy { it.name.lowercase() }
-                _installedApps.value = apps
-                if (apps.isNotEmpty()) {
-                    appFallbackJob?.cancel()
-                    appFallbackJob = null
+            is SamsungRemoteControlEvent.InstalledApps -> {
+                if (!mobileBffAppsReceived) {
+                    appListFallbackJob?.cancel()
+                    appListFallbackJob = null
+                    _installedApps.value = event.apps
+                    refreshAppStatuses(tv, event.apps)
                 }
             }
         }
     }
 
+    private fun requestMobileBffApps() {
+        if (mobileBffClient.requestApps()) return
+        val tv = activeTv ?: return
+        val wsClient = activeWebSocketClient ?: return
+        val generation = connectionGeneration
+        mobileBffClient.connect(
+            tv = tv,
+            generation = generation,
+            wsClient = wsClient,
+            isCurrentGeneration = { it == connectionGeneration },
+            onAppsReceived = { apps ->
+                if (generation != connectionGeneration || activeTv?.id != tv.id) return@connect
+                mobileBffAppsReceived = true
+                appListFallbackJob?.cancel()
+                appListFallbackJob = null
+                _installedApps.value = apps
+                refreshAppStatuses(tv, apps)
+            }
+        )
+    }
+
+    private fun handleRemoteFailure(tv: SamsungTv, generation: Long, error: Throwable) {
+        if (generation != connectionGeneration) return
+        activeWebSocketClient = null
+        mobileBffClient.close()
+        val failureMessage = redactToken(error.message ?: "Connection failed")
+        Log.w(TAG, "WS failure for ${tv.ip}: ${error.javaClass.simpleName}: $failureMessage")
+        val certificateChanged = generateSequence(error) { it.cause }
+            .any { it.message?.contains("certificate fingerprint changed", ignoreCase = true) == true }
+        val reason = when {
+            certificateChanged ->
+                "TV security certificate changed. Remove and add the TV again to trust it."
+            error.message?.contains("EPERM", ignoreCase = true) == true ->
+                "Local network access denied by Android. Grant Local Network permission."
+            error.message?.contains("EHOSTUNREACH", ignoreCase = true) == true ||
+                error.message?.contains("Failed to connect", ignoreCase = true) == true ||
+                error.message?.contains("timeout", ignoreCase = true) == true ->
+                "TV is unreachable or powered off (${tv.ip})."
+            else -> failureMessage
+        }
+        _connectionState.value = ConnectionState.Error(reason, tv)
+    }
+
+    private fun handleRemoteClosed(tv: SamsungTv, generation: Long, code: Int, reason: String) {
+        if (generation != connectionGeneration) return
+        Log.d(TAG, "WS closed for ${tv.ip}: code=$code reason=$reason")
+        activeWebSocketClient = null
+        mobileBffClient.close()
+        if (_connectionState.value is ConnectionState.Connected ||
+            _connectionState.value is ConnectionState.PairingRequired
+        ) {
+            _connectionState.value = ConnectionState.Disconnected
+        }
+    }
+
     private fun schedulePopularAppsFallback(tv: SamsungTv, generation: Long) {
-        appFallbackJob?.cancel()
-        appFallbackJob = appFallbackScope.launch {
+        appListFallbackJob?.cancel()
+        appListFallbackJob = appStatusScope.launch {
             delay(APP_LIST_RESPONSE_TIMEOUT_MS)
             if (generation != connectionGeneration || _installedApps.value.isNotEmpty()) return@launch
 
             val apps = SamsungAppCatalog.popularShortcuts.map { candidate ->
-                async { fetchKnownApp(tv.ip, candidate) }
+                async { restClient.findKnownApp(tv.ip, candidate) }
             }.awaitAll().filterNotNull().sortedBy { it.name.lowercase() }
 
-            if (generation == connectionGeneration && _installedApps.value.isEmpty()) {
+            if (generation == connectionGeneration &&
+                activeTv?.id == tv.id &&
+                _installedApps.value.isEmpty()
+            ) {
                 _installedApps.value = apps
             }
         }
     }
 
-    private fun fetchKnownApp(ip: String, candidate: TvApp): TvApp? {
-        return try {
-            val appId = URLEncoder.encode(candidate.appId, "UTF-8")
-            val request = Request.Builder()
-                .url("http://$ip:8001/api/v2/applications/$appId")
-                .get()
-                .build()
-            restClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = response.body.string()
-                parseKnownAppResponse(candidate, body)
+    private fun refreshAppStatuses(tv: SamsungTv, apps: List<TvApp>) {
+        appStatusJob?.cancel()
+        val requestId = appStatusRequestId.incrementAndGet()
+        appStatusJob = appStatusScope.launch {
+            val statuses = apps.mapNotNull { app ->
+                app.statusAppId?.let { appId ->
+                    async { app.appId to restClient.fetchAppStatus(tv.ip, appId) }
+                }
+            }.awaitAll().toMap()
+
+            if (requestId != appStatusRequestId.get() || activeTv?.id != tv.id) return@launch
+            _installedApps.value = apps.map { app ->
+                val status = statuses[app.appId]
+                applyTvAppStatus(app, status)
             }
-        } catch (e: IOException) {
-            Log.d(TAG, "Could not check whether ${candidate.name} is installed", e)
-            null
         }
-    }
-
-    private fun sendJson(json: JSONObject): Boolean {
-        val socket = activeSocket ?: return false
-        return socket.send(json.toString())
-    }
-
-    private fun encodeAppName(name: String): String {
-        val b64 = Base64.encodeToString(name.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        return URLEncoder.encode(b64, "UTF-8")
     }
 
     private fun redactToken(message: String): String {
@@ -380,20 +336,17 @@ class SamsungTvClient(
         }
     }
 
-    companion object {
-        private const val TAG = "SamsungTvClient"
-        private const val APP_LIST_RESPONSE_TIMEOUT_MS = 3000L
+    private companion object {
+        const val TAG = "SamsungTvClient"
+        const val APP_LIST_RESPONSE_TIMEOUT_MS = 3000L
+        val NAVIGATION_STATUS_REFRESH_DELAYS_MS = longArrayOf(900L, 2500L, 6000L)
+        val APP_LAUNCH_STATUS_REFRESH_DELAYS_MS =
+            longArrayOf(900L, 1800L, 3500L, 7000L, 12000L)
+        val APP_STATUS_REFRESH_KEYS = setOf(
+            SamsungKey.HOME,
+            SamsungKey.BACK,
+            SamsungKey.SOURCE,
+            SamsungKey.ENTER
+        )
     }
-}
-
-internal fun parseKnownAppResponse(candidate: TvApp, responseBody: String): TvApp? {
-    val json = try {
-        JSONObject(responseBody)
-    } catch (_: JSONException) {
-        return null
-    }
-    val name = json.optString("name").ifBlank { candidate.name }
-    val appType = json.optInt("app_type", candidate.appType)
-    val isRunning = json.optBoolean("running", json.optInt("is_running", 0) == 1)
-    return candidate.copy(name = name, appType = appType, isRunning = isRunning)
 }

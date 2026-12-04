@@ -2,8 +2,16 @@ package com.example.freetvremote
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.freetvremote.model.TvApp
+import com.example.freetvremote.network.SamsungRemoteControlEvent
 import com.example.freetvremote.network.SamsungTvDiscovery
+import com.example.freetvremote.network.TvAppStatus
+import com.example.freetvremote.network.parseInstalledAppsResponse
+import com.example.freetvremote.network.parseRemoteControlEvent
+import com.example.freetvremote.network.createMobileBffRequest
+import com.example.freetvremote.network.parseMobileBffAppsResponse
 import com.example.freetvremote.network.parseKnownAppResponse
+import com.example.freetvremote.network.parseTvAppStatus
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -67,17 +75,128 @@ class SamsungDiscoveryInstrumentedTest {
     }
 
     @Test
-    fun appFallback_parsesInstalledApplicationDetails() {
-        val app = parseKnownAppResponse(
-            TvApp("3201907018807", "Netflix"),
-            """{"name":"Netflix","app_type":2,"running":true}"""
+    fun appList_parsesOnlyAppsReturnedByTv() {
+        val apps = parseInstalledAppsResponse(
+            """{"event":"ed.installedApp.get","data":{"data":[
+                {"appId":"netflix","name":"Netflix","app_type":2,"is_running":1},
+                {"appId":"music","name":"Music","is_running":false},
+                {"appId":"unknown-state","name":"Unknown state"},
+                {"appId":"invalid","name":""}
+            ]}}"""
         )
 
-        assertEquals(TvApp("3201907018807", "Netflix", appType = 2, isRunning = true), app)
+        assertEquals(
+            listOf(
+                TvApp("music", "Music"),
+                TvApp("netflix", "Netflix"),
+                TvApp("unknown-state", "Unknown state")
+            ),
+            apps
+        )
     }
 
     @Test
-    fun appFallback_ignoresMalformedApplicationDetails() {
-        assertNull(parseKnownAppResponse(TvApp("unknown", "Unknown"), "not-json"))
+    fun appStatus_parsesRunningAndForegroundSeparately() {
+        assertEquals(
+            TvAppStatus(isRunning = true, isVisible = false),
+            parseTvAppStatus("apple-tv", """{"id":"apple-tv","running":true,"visible":false}""")
+        )
+        assertEquals(
+            TvAppStatus(isRunning = false, isVisible = true),
+            parseTvAppStatus("youtube", """{"id":"youtube","running":0,"visible":"1"}""")
+        )
+    }
+
+    @Test
+    fun appStatus_rejectsMalformedOrMismatchedDetails() {
+        assertNull(parseTvAppStatus("apple-tv", "not-json"))
+        assertNull(parseTvAppStatus("apple-tv", """{"id":"different-app","running":true}"""))
+    }
+
+    @Test
+    fun appFallback_acceptsOnlyVerifiedInstalledAppDetails() {
+        val candidate = TvApp("apple-tv", "Catalog name")
+        val installed = parseKnownAppResponse(
+            candidate,
+            """{"id":"apple-tv","name":"Apple TV","running":true,"visible":false}"""
+        )
+
+        assertEquals(
+            candidate.copy(name = "Apple TV", isRunning = true, isVisible = false),
+            installed
+        )
+        assertNull(parseKnownAppResponse(candidate, """{"id":"other","name":"Apple TV"}"""))
+        assertNull(parseKnownAppResponse(candidate, """{"id":"apple-tv","name":"Apple TV"}"""))
+    }
+
+    @Test
+    fun appList_returnsNullWhenTvDoesNotReturnAnAppList() {
+        assertNull(parseInstalledAppsResponse("not-json"))
+        assertNull(parseInstalledAppsResponse("""{"data":{}}"""))
+    }
+
+    @Test
+    fun remoteControl_parsesConnectionAndLegacyAppEvents() {
+        assertEquals(
+            SamsungRemoteControlEvent.Connected("tv-token"),
+            parseRemoteControlEvent(
+                """{"event":"ms.channel.connect","data":{"token":"tv-token"}}"""
+            )
+        )
+        assertEquals(
+            SamsungRemoteControlEvent.InstalledApps(listOf(TvApp("netflix", "Netflix"))),
+            parseRemoteControlEvent(
+                """{"event":"ed.installedApp.get","data":{"data":[{"appId":"netflix","name":"Netflix"}]}}"""
+            )
+        )
+        assertEquals(
+            SamsungRemoteControlEvent.Unauthorized,
+            parseRemoteControlEvent("""{"event":"ms.channel.unauthorized"}""")
+        )
+        assertNull(parseRemoteControlEvent("""{"event":"unrelated.event"}"""))
+    }
+
+    @Test
+    fun mobileBff_parsesLauncherTilesAndRetainsLaunchIds() {
+        val apps = parseMobileBffAppsResponse(
+            """{"event":"/sec/tv/appdata/mobilebff","data":"{\"version\":\"0.2\",\"id\":\"get.apptiles\",\"seqId\":\"1\",\"response\":[{\"appId\":\"d/webapp@3201907018807\",\"title\":\"Netflix\"},{\"appId\":\"s/livetv@TVPLUS\",\"title\":\"Samsung TV Plus\"}] }"}"""
+        )
+
+        assertEquals(
+            listOf(
+                TvApp("3201907018807", "Netflix", launchTileId = "d/webapp@3201907018807"),
+                TvApp("s/livetv@TVPLUS", "Samsung TV Plus", launchTileId = "s/livetv@TVPLUS")
+            ),
+            apps
+        )
+        assertEquals("3201907018807", apps?.first()?.statusAppId)
+        assertNull(apps?.last()?.statusAppId)
+    }
+
+    @Test
+    fun mobileBff_ignoresMalformedOrUnrelatedResponses() {
+        assertNull(parseMobileBffAppsResponse("not-json"))
+        assertNull(
+            parseMobileBffAppsResponse(
+                """{"event":"/sec/tv/appdata/mobilebff","data":"{\"id\":\"get.extsources\",\"response\":[]}"}"""
+            )
+        )
+    }
+
+    @Test
+    fun mobileBff_buildsTheExpectedRequestEnvelope() {
+        val payload = createMobileBffRequest(
+            request = "get.apptiles",
+            sequenceId = "7"
+        )
+        val params = payload.getJSONObject("params")
+        val data = JSONObject(params.getString("data"))
+
+        assertEquals("ms.channel.emit", payload.getString("method"))
+        assertEquals("/sec/tv/appdata/mobilebff", params.getString("event"))
+        assertEquals("host", params.getString("to"))
+        assertEquals("get.apptiles", data.getString("id"))
+        assertEquals("7", data.getString("seqId"))
+        assertEquals(0, data.getJSONObject("params").length())
     }
 }

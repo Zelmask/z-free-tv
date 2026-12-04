@@ -53,14 +53,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.content.FileProvider
 import com.example.freetvremote.model.AppLanguage
 import com.example.freetvremote.model.ThemePreference
 import com.example.freetvremote.ui.RemoteViewModel
+import com.example.freetvremote.ui.AppUpdateViewModel
 import com.example.freetvremote.ui.screens.AppsScreen
 import com.example.freetvremote.ui.screens.DevicesScreen
 import com.example.freetvremote.ui.screens.RemoteScreen
 import com.example.freetvremote.ui.screens.SettingsScreen
 import com.example.freetvremote.ui.theme.FreetvremoteTheme
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         }
         setContent {
             val remoteViewModel: RemoteViewModel = viewModel()
+            val appUpdateViewModel: AppUpdateViewModel = viewModel()
             val themePreference by remoteViewModel.themePreference.collectAsState()
             val darkTheme = when (themePreference) {
                 ThemePreference.DARK -> true
@@ -97,6 +101,7 @@ class MainActivity : AppCompatActivity() {
             FreetvremoteTheme(themePreference = themePreference) {
                 FreetvremoteApp(
                     viewModel = remoteViewModel,
+                    appUpdateViewModel = appUpdateViewModel,
                     appLanguage = AppLanguage.fromLanguageTags(
                         AppCompatDelegate.getApplicationLocales().toLanguageTags()
                     ),
@@ -124,6 +129,7 @@ enum class AppDestinations(
 @Composable
 fun FreetvremoteApp(
     viewModel: RemoteViewModel,
+    appUpdateViewModel: AppUpdateViewModel,
     appLanguage: AppLanguage,
     onAppLanguageChange: (AppLanguage) -> Unit
 ) {
@@ -148,9 +154,34 @@ fun FreetvremoteApp(
     val deviceHapticsEnabled by viewModel.deviceHapticsEnabled.collectAsState()
     val autoReconnect by viewModel.autoReconnect.collectAsState()
     val themePreference by viewModel.themePreference.collectAsState()
+    val updateUiState by appUpdateViewModel.uiState.collectAsState()
+    val initialInstallPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+        context.packageManager.canRequestPackageInstalls()
+    var canInstallPackages by remember {
+        mutableStateOf(initialInstallPermission)
+    }
+
+    val onDownloadedApk: (File) -> Unit = { apkFile ->
+        val apkUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.updates",
+            apkFile
+        )
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(installIntent)
+    }
 
     var hasPromptedPermissionOnce by rememberSaveable { mutableStateOf(false) }
     var deniedWithoutRationale by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(currentDestination, viewModel) {
+        if (currentDestination == AppDestinations.APPS) {
+            viewModel.refreshAppStatuses()
+        }
+    }
 
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -188,7 +219,12 @@ fun FreetvremoteApp(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewModel.onAppResumed()
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.onAppResumed()
+                    canInstallPackages =
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                            context.packageManager.canRequestPackageInstalls()
+                }
                 Lifecycle.Event.ON_STOP -> {
                     if ((context as? Activity)?.isChangingConfigurations != true) {
                         viewModel.onAppBackgrounded()
@@ -303,6 +339,8 @@ fun FreetvremoteApp(
                     deviceHapticsEnabled = deviceHapticsEnabled,
                     autoReconnect = autoReconnect,
                     defaultControlMode = controlMode,
+                    updateUiState = updateUiState,
+                    canInstallPackages = canInstallPackages,
                     onAppLanguageChange = onAppLanguageChange,
                     onThemeChange = viewModel::setThemePreference,
                     onHapticsChange = viewModel::setHapticsEnabled,
@@ -310,7 +348,22 @@ fun FreetvremoteApp(
                         context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
                     },
                     onAutoReconnectChange = viewModel::setAutoReconnect,
-                    onControlModeChange = viewModel::setControlMode
+                    onControlModeChange = viewModel::setControlMode,
+                    onAutoUpdateCheckChange = appUpdateViewModel::setAutoCheckEnabled,
+                    onCheckForUpdates = appUpdateViewModel::checkNow,
+                    onDownloadAndInstallUpdate = {
+                        appUpdateViewModel.downloadAndInstall(onDownloadedApk)
+                    },
+                    onRequestInstallPermission = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                            )
+                        }
+                    }
                 )
             }
 

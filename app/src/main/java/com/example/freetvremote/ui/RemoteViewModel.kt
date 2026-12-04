@@ -448,6 +448,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         client.requestInstalledApps()
     }
 
+    fun refreshAppStatuses() {
+        client.refreshInstalledAppStatuses()
+    }
+
     fun launchApp(app: TvApp) {
         val tv = activeTv.value
         if (tv == null) {
@@ -455,11 +459,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         viewModelScope.launch {
-            val restOk = client.launchAppViaRest(tv.ip, app.appId)
-            val wsSent = !restOk &&
-                connectionState.value is ConnectionState.Connected &&
-                client.launchApp(app.appId, app.appType)
-            if (restOk || wsSent) {
+            if (client.launchApp(app)) {
                 emitMessage(getApplication<Application>().getString(R.string.launching_app, app.name))
             } else {
                 emitMessage(getApplication<Application>().getString(R.string.launch_app_failed, app.name))

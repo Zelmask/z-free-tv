@@ -2,7 +2,10 @@ package com.example.freetvremote
 
 import com.example.freetvremote.model.SamsungKey
 import com.example.freetvremote.model.AppLanguage
+import com.example.freetvremote.model.compareReleaseVersions
 import com.example.freetvremote.model.SamsungTv
+import com.example.freetvremote.model.TvApp
+import com.example.freetvremote.network.applyTvAppStatus
 import com.example.freetvremote.network.SamsungTvDiscovery
 import com.example.freetvremote.network.WakeOnLan
 import com.example.freetvremote.network.isValidIpv4Address
@@ -20,6 +23,14 @@ class SamsungRemoteUnitTest {
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromLanguageTags("en-US"))
         assertEquals(AppLanguage.SYSTEM, AppLanguage.fromLanguageTags("de-DE"))
         assertEquals(AppLanguage.SYSTEM, AppLanguage.fromLanguageTags(""))
+    }
+
+    @Test
+    fun releaseVersionComparison_handlesNumericComponentsAndInvalidTags() {
+        assertEquals(1, compareReleaseVersions("1.0.2", "1.0.1"))
+        assertEquals(0, compareReleaseVersions("v1.0", "1.0.0"))
+        assertEquals(-1, compareReleaseVersions("1.0", "1.0.1"))
+        assertNull(compareReleaseVersions("release-1.0", "1.0"))
     }
 
     @Test
@@ -46,6 +57,21 @@ class SamsungRemoteUnitTest {
         )
         assertEquals("QN65S90CAFXZA", withModel.displayModel)
         assertEquals("Samsung Smart TV", withoutModel.displayModel)
+    }
+
+    @Test
+    fun appStatus_failedRefreshClearsPreviouslyKnownState() {
+        val previouslyVisible = TvApp(
+            appId = "netflix",
+            name = "Netflix",
+            isRunning = true,
+            isVisible = true
+        )
+
+        assertEquals(
+            previouslyVisible.copy(isRunning = null, isVisible = null),
+            applyTvAppStatus(previouslyVisible, null)
+        )
     }
 
     @Test
