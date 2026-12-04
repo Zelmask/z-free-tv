@@ -2,6 +2,10 @@
 
 Captured from the running app on an Android phone. Device names and network details are anonymized.
 
+## App preview
+
+![Animated walkthrough of the remote, TV home-screen apps, and update settings](./app-preview.gif)
+
 ## Remote
 
 ![Remote screen with D-pad controls](./remote.png)
@@ -12,12 +16,12 @@ Captured from the running app on an Android phone. Device names and network deta
 
 ## TV apps
 
-![Installed TV apps screen](./apps.png)
+![TV home-screen app tiles with their current running status](./apps.png)
 
 ## Settings
 
-![Settings screen showing the app language selector, appearance, and behavior options](./settings.png)
+![Settings screen showing daily GitHub update checks and the manual update action](./settings.png)
 
 ![App language choices: System default, English, and Français](./settings-language.png)
 
-![Settings screen in French](./settings-fr.png)
+![French settings screen showing the daily update check option](./settings-fr.png)
